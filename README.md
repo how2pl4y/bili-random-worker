@@ -274,10 +274,3 @@ id = "651504338ec64b7ebb4008d34220afc3"
 
 ## AI
 100% AI Generated
-
-
----
-
-Powered by 🐋 DeepSeek v4
-
----
