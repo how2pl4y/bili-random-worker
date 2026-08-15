@@ -272,9 +272,8 @@ id = "651504338ec64b7ebb4008d34220afc3"
 
 ---
 
-# License
-
-MIT License
+## AI
+100% AI Generated
 
 
 ---
