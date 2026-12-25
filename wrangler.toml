@@ -3,6 +3,12 @@ name = "bili-random-worker"
 main = "src/index.js"
 
 compatibility_date = "2026-07-27"
+workers_dev = false
+preview_urls = false
+
+[[routes]]
+pattern = "bili.10171017.xyz"
+custom_domain = true
 
 
 # KV Namespace binding is configured manually:
@@ -18,3 +24,13 @@ compatibility_date = "2026-07-27"
 binding = "VIDEOS"
 
 id = "651504338ec64b7ebb4008d34220afc3"
+
+[vars]
+APP_ID = "bili-random-worker"
+APP_ORIGIN = "https://bili.10171017.xyz"
+AUTH_ORIGIN = "https://key.10171017.xyz"
+
+[[services]]
+binding = "AUTH"
+service = "1017-key"
+entrypoint = "AuthService"

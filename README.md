@@ -5,7 +5,7 @@
 打开固定链接：
 
 ```
-bili-random-worker.yourname.workers.dev
+https://bili.10171017.xyz/
 ```
 
 每次刷新页面都会随机播放一个 Bilibili 视频。
@@ -19,7 +19,7 @@ bili-random-worker.yourname.workers.dev
 
 ✨ 每次刷新随机切换视频
 
-✨ 管理后台 `/admin` 密码鉴权、自动去重（支持bvid和链接）。
+✨ 管理后台 `/admin` 使用 1017K 统一通行证鉴权、自动去重（支持bvid和链接）。
 
 
 ---
@@ -105,76 +105,39 @@ VIDEOS
 
 ---
 
-## 4. 设置管理后台密码（重要）
+## 4. 接入 1017K 统一通行证
 
+在认证中心登记应用，APP_ID 为 `bili-random-worker`，正式地址为
+`https://bili.10171017.xyz/`，回调地址为
+`https://bili.10171017.xyz/auth/callback`。
 
-进入：
-
-```
-Workers → 你的 Worker → Settings → Variables and Secrets → Add → Secret
-```
-
-
-填写：
-
-
-Variable name:
-
-```
-ADMIN_PASSWORD
-```
-
-Value:
-
-```
-你自己设定的密码
-```
-
-
----
+Worker 的 `AUTH` Service Binding 指向 `1017-key` 的 `AuthService` 入口。
+通过 Worker Secrets 配置匹配的 `APP_SECRET` 和独立随机生成的 `TX_SECRET`（各为 32 字节无填充 base64url）。密钥通过受控渠道配置。
 
 ## 管理后台 /admin & API
 
-```bash
-# 获取列表
-curl -u :你的密码 https://你的域名/admin/api/videos
+访问 /admin，通过 1017K 登录。授权由认证中心管理员为本应用分配。
 
-# 更新列表
-curl -u :你的密码 -X POST \
-  -H "Content-Type: application/json" \
-  -d '{"videos":["BV1xx411c7mD","BV1yy411c7mE"]}' \
-  https://你的域名/admin/api/videos
-```
+| 路由 | 角色 | 权限 |
+| --- | --- | --- |
+| 首页公开播放器 | 公开 | 无 |
+| GET /admin、GET /admin/api/videos | admin | videos.read |
+| POST /admin/api/videos | admin | videos.write |
+
+API 使用同源 1017K 会话，POST 请求另外需要从 `GET /auth/csrf` 获取的
+`data.csrfToken`，通过 `X-CSRF-Token` 发送，并携带同源 Origin。
+此前的后台密码、Basic Auth 和 admin_token 已停用。
 
 # Local Development
 
-
 安装依赖：
-
 
 ```bash
 npm install
 ```
 
-
-登录 Cloudflare:
-
-
-```bash
-npx wrangler login
-```
-
-本地测试密码（任选一种方式）：
-
-```
-方式一：Secret
-npx wrangler secret put ADMIN_PASSWORD
-```
-
-```
-方式二：在项目根目录创建 .dev.vars：
-ADMIN_PASSWORD=你的测试密码
-```
+本地认证测试需要相应的 1017K 测试服务绑定、测试 origin 及本地密钥配置。
+`src/1017k.js` 来自 1017K SDK 提交 c4abf1990a2ea552e8184321233deb059ee02667。
 
 运行：
 

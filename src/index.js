@@ -1,10 +1,26 @@
+import { create1017Key, AuthError } from "./1017k.js";
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
 
-    // ========== Admin routes ==========
-    if (url.pathname === "/admin" || url.pathname.startsWith("/admin/")) {
-      return handleAdmin(request, env, url);
+    // Authentication is initialized only for protected routes so that the
+    // public player remains available even if the authentication center fails.
+    if (url.pathname.startsWith("/auth/") || url.pathname === "/admin" || url.pathname.startsWith("/admin/")) {
+      let key;
+      try {
+        key = create1017Key(env);
+      } catch {
+        return jsonResponse({ error: "认证服务暂不可用" }, 503);
+      }
+      const authResponse = await key.handle(request);
+      if (authResponse) return authResponse;
+      if (url.pathname.startsWith("/auth/")) {
+        return jsonResponse({ error: "Not found" }, 404);
+      }
+      const response = await handleAdmin(request, env, url, key);
+      response.headers.append("Set-Cookie", "admin_token=; Path=/admin; HttpOnly; Secure; SameSite=Strict; Max-Age=0");
+      return response;
     }
 
     // ========== Public random player ==========
@@ -59,77 +75,35 @@ iframe {
   },
 };
 
-/**
- * Admin handler: password-protected BV list management
- *
- * Env required:
- *   ADMIN_PASSWORD  – plain text password (set as Worker Secret)
- */
-async function handleAdmin(request, env, url) {
-  const password = env.ADMIN_PASSWORD;
-
-  if (!password) {
-    return new Response(
-      "ADMIN_PASSWORD is not configured. Please set it as a Worker Secret.",
-      { status: 500 }
-    );
+/** Manage the shared video list using the application's 1017K admin grant. */
+async function handleAdmin(request, env, url, key) {
+  const isApi = url.pathname === "/admin/api/videos";
+  if (!isApi && url.pathname !== "/admin" && url.pathname !== "/admin/") {
+    return jsonResponse({ error: "Not found" }, 404);
+  }
+  if ((!isApi && request.method !== "GET") ||
+      (isApi && !["GET", "POST"].includes(request.method))) {
+    return jsonResponse({ error: "Method not allowed" }, 405);
   }
 
-  // ---- Authentication ----
-  const isAuthed = await checkAuth(request, password);
-
-  if (!isAuthed) {
-    // Form login POST
-    if (request.method === "POST" && url.pathname === "/admin/login") {
-      const form = await request.formData();
-      const inputPwd = form.get("password") || "";
-
-      if (inputPwd === password) {
-        const token = btoa(`${password}:${Date.now()}`);
-        return new Response(null, {
-          status: 302,
-          headers: {
-            Location: "/admin",
-            "Set-Cookie": `admin_token=${token}; Path=/admin; HttpOnly; Secure; SameSite=Strict; Max-Age=604800`,
-          },
-        });
-      }
-
-      return new Response(loginPage("密码错误，请重试"), {
-        status: 401,
-        headers: { "content-type": "text/html;charset=UTF-8" },
-      });
-    }
-
-    // Show login page
-    return new Response(loginPage(), {
-      status: 401,
-      headers: { "content-type": "text/html;charset=UTF-8" },
-    });
-  }
-
-  // ---- Authenticated routes ----
-
-  // Logout
-  if (url.pathname === "/admin/logout") {
-    return new Response(null, {
-      status: 302,
-      headers: {
-        Location: "/admin",
-        "Set-Cookie":
-          "admin_token=; Path=/admin; HttpOnly; Secure; SameSite=Strict; Max-Age=0",
-      },
-    });
-  }
+  const guard = await key.requireUser(request, {
+    role: "admin",
+    permission: request.method === "POST" ? "videos.write" : "videos.read",
+    mode: isApi ? "api" : "page",
+  });
+  if (!guard.ok) return guard.response;
 
   // API: get / update video list
-  if (url.pathname === "/admin/api/videos") {
+  if (isApi) {
     if (request.method === "GET") {
       const videos = (await env.VIDEOS.get("videos", "json")) || [];
       return jsonResponse(videos);
     }
 
     if (request.method === "POST") {
+      if (!(await key.verifyCsrf(request))) {
+        return key.errorResponse(new AuthError("forbidden"));
+      }
       try {
         const body = await request.json();
         let list = body.videos;
@@ -159,40 +133,8 @@ async function handleAdmin(request, env, url) {
   // Default: admin UI page
   const videos = (await env.VIDEOS.get("videos", "json")) || [];
   return new Response(adminPage(videos), {
-    headers: { "content-type": "text/html;charset=UTF-8" },
+    headers: { "content-type": "text/html;charset=UTF-8", "cache-control": "no-store" },
   });
-}
-
-/** Check cookie or Basic Auth */
-async function checkAuth(request, password) {
-  // 1. Cookie
-  const cookie = request.headers.get("Cookie") || "";
-  const match = cookie.match(/admin_token=([^;]+)/);
-  if (match) {
-    try {
-      const decoded = atob(match[1]);
-      // token format: password:timestamp
-      if (decoded.startsWith(password + ":")) {
-        const ts = parseInt(decoded.split(":")[1], 10);
-        // valid for 7 days
-        if (Date.now() - ts < 7 * 24 * 60 * 60 * 1000) {
-          return true;
-        }
-      }
-    } catch (_) {}
-  }
-
-  // 2. HTTP Basic Auth
-  const auth = request.headers.get("Authorization");
-  if (auth && auth.startsWith("Basic ")) {
-    try {
-      const decoded = atob(auth.slice(6));
-      const [, pass] = decoded.split(":");
-      if (pass === password) return true;
-    } catch (_) {}
-  }
-
-  return false;
 }
 
 /**
@@ -210,102 +152,12 @@ function extractBvid(input) {
 function jsonResponse(data, status = 200) {
   return new Response(JSON.stringify(data, null, 2), {
     status,
-    headers: { "content-type": "application/json;charset=UTF-8" },
+    headers: { "content-type": "application/json;charset=UTF-8", "cache-control": "no-store" },
   });
 }
 
-function loginPage(errorMsg = "") {
-  return `<!DOCTYPE html>
-<html lang="zh-CN">
-<head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>管理后台 - 登录</title>
-<style>
-  * { box-sizing: border-box; margin: 0; padding: 0; }
-  body {
-    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-    background: #0f0f0f;
-    color: #e0e0e0;
-    min-height: 100vh;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-  }
-  .card {
-    background: #1a1a1a;
-    border: 1px solid #333;
-    border-radius: 12px;
-    padding: 2rem;
-    width: 100%;
-    max-width: 360px;
-    box-shadow: 0 8px 32px rgba(0,0,0,0.4);
-  }
-  h1 {
-    font-size: 1.4rem;
-    margin-bottom: 1.5rem;
-    text-align: center;
-    color: #00a1d6;
-  }
-  label {
-    display: block;
-    margin-bottom: 0.4rem;
-    font-size: 0.9rem;
-    color: #aaa;
-  }
-  input[type="password"] {
-    width: 100%;
-    padding: 0.7rem 0.9rem;
-    border: 1px solid #444;
-    border-radius: 8px;
-    background: #111;
-    color: #fff;
-    font-size: 1rem;
-    margin-bottom: 1.2rem;
-  }
-  input:focus {
-    outline: none;
-    border-color: #00a1d6;
-  }
-  button {
-    width: 100%;
-    padding: 0.75rem;
-    background: #00a1d6;
-    color: #fff;
-    border: none;
-    border-radius: 8px;
-    font-size: 1rem;
-    cursor: pointer;
-    font-weight: 600;
-  }
-  button:hover { background: #00b5e5; }
-  .error {
-    background: #3a1515;
-    color: #ff6b6b;
-    padding: 0.6rem 0.8rem;
-    border-radius: 6px;
-    margin-bottom: 1rem;
-    font-size: 0.9rem;
-    text-align: center;
-  }
-</style>
-</head>
-<body>
-  <div class="card">
-    <h1>Bili Random 管理后台</h1>
-    ${errorMsg ? `<div class="error">${errorMsg}</div>` : ""}
-    <form method="POST" action="/admin/login">
-      <label for="password">密码</label>
-      <input type="password" id="password" name="password" required autofocus placeholder="请输入管理密码">
-      <button type="submit">登录</button>
-    </form>
-  </div>
-</body>
-</html>`;
-}
-
 function adminPage(videos) {
-  const listJson = JSON.stringify(videos, null, 2);
+  const listJson = JSON.stringify(videos, null, 2).replaceAll("&", "&amp;").replaceAll("<", "&lt;");
   return `<!DOCTYPE html>
 <html lang="zh-CN">
 <head>
@@ -418,7 +270,8 @@ function adminPage(videos) {
       <h1>BVID 管理后台</h1>
       <div>
         <a href="/" class="btn btn-secondary" target="_blank">预览首页</a>
-        <a href="/admin/logout" class="btn btn-danger">退出登录</a>
+        <a href="/auth/account" class="btn btn-secondary">账号管理</a>
+        <button class="btn btn-danger" onclick="signOut()">退出登录</button>
       </div>
     </header>
 
@@ -497,6 +350,28 @@ function adminPage(videos) {
     showStatus("已添加 " + bv + "（记得点击保存）", true);
   }
 
+  async function csrfToken() {
+    const response = await fetch("/auth/csrf", { cache: "no-store" });
+    if (!response.ok) throw new Error("身份验证失败 (" + response.status + ")");
+    return (await response.json()).data.csrfToken;
+  }
+
+  async function signOut() {
+    try {
+      const response = await fetch("/auth/logout", {
+        method: "POST",
+        headers: { "X-CSRF-Token": await csrfToken() },
+      });
+      if (response.ok || response.status === 401) {
+        location.assign("/");
+      } else {
+        showStatus("退出登录失败 (" + response.status + ")", false);
+      }
+    } catch (e) {
+      showStatus(e.message, false);
+    }
+  }
+
   async function save() {
     let list;
     try {
@@ -509,12 +384,12 @@ function adminPage(videos) {
     try {
       const res = await fetch("/admin/api/videos", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", "X-CSRF-Token": await csrfToken() },
         body: JSON.stringify({ videos: list }),
       });
       const data = await res.json();
       if (!res.ok) {
-        showStatus(data.error || "保存失败", false);
+        showStatus(data.error?.message || data.error || "保存失败", false);
         return;
       }
       document.getElementById("list").value = JSON.stringify(data.videos, null, 2);
@@ -529,6 +404,10 @@ function adminPage(videos) {
     try {
       const res = await fetch("/admin/api/videos");
       const data = await res.json();
+      if (!res.ok) {
+        showStatus(data.error?.message || data.error || "加载失败", false);
+        return;
+      }
       document.getElementById("list").value = JSON.stringify(data, null, 2);
       document.getElementById("count").textContent = data.length;
       showStatus("已重新加载", true);
