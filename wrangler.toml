@@ -34,3 +34,6 @@ AUTH_ORIGIN = "https://key.10171017.xyz"
 binding = "AUTH"
 service = "1017-key"
 entrypoint = "AuthService"
+
+[assets]
+directory = "./public"

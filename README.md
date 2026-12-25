@@ -117,6 +117,7 @@ Worker 的 `AUTH` Service Binding 指向 `1017-key` 的 `AuthService` 入口。
 ## 管理后台 /admin & API
 
 访问 /admin，通过 1017K 登录。授权由认证中心管理员为本应用分配。
+后台使用同版本的 `1017k-ui.js` 账号菜单，支持个人资料、安全设置、应用授权和退出登录。
 
 | 路由 | 角色 | 权限 |
 | --- | --- | --- |
@@ -137,7 +138,7 @@ npm install
 ```
 
 本地认证测试需要相应的 1017K 测试服务绑定、测试 origin 及本地密钥配置。
-`src/1017k.js` 来自 1017K SDK 提交 c4abf1990a2ea552e8184321233deb059ee02667。
+`src/1017k.js` 和 `public/assets/1017k-ui.js` 来自 1017K SDK 提交 c4abf1990a2ea552e8184321233deb059ee02667。
 
 运行：
 

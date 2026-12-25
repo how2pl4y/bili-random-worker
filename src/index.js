@@ -164,6 +164,7 @@ function adminPage(videos) {
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>管理后台 - BVID 列表</title>
+<script type="module" src="/assets/1017k-ui.js"></script>
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; }
   body {
@@ -183,6 +184,7 @@ function adminPage(videos) {
     gap: 0.8rem;
   }
   h1 { font-size: 1.5rem; color: #00a1d6; }
+  .header-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 0.6rem; }
   .btn {
     display: inline-block;
     padding: 0.5rem 1rem;
@@ -195,8 +197,6 @@ function adminPage(videos) {
   }
   .btn-primary { background: #00a1d6; color: #fff; }
   .btn-primary:hover { background: #00b5e5; }
-  .btn-danger { background: #c0392b; color: #fff; }
-  .btn-danger:hover { background: #e74c3c; }
   .btn-secondary { background: #333; color: #ddd; }
   .btn-secondary:hover { background: #444; }
   .card {
@@ -268,10 +268,9 @@ function adminPage(videos) {
   <div class="container">
     <header>
       <h1>BVID 管理后台</h1>
-      <div>
-        <a href="/" class="btn btn-secondary" target="_blank">预览首页</a>
-        <a href="/auth/account" class="btn btn-secondary">账号管理</a>
-        <button class="btn btn-danger" onclick="signOut()">退出登录</button>
+      <div class="header-actions">
+        <a href="/" class="btn btn-secondary" target="_blank" rel="noopener">预览首页</a>
+        <key1017-account theme="dark" return-to="/admin"></key1017-account>
       </div>
     </header>
 
@@ -354,22 +353,6 @@ function adminPage(videos) {
     const response = await fetch("/auth/csrf", { cache: "no-store" });
     if (!response.ok) throw new Error("身份验证失败 (" + response.status + ")");
     return (await response.json()).data.csrfToken;
-  }
-
-  async function signOut() {
-    try {
-      const response = await fetch("/auth/logout", {
-        method: "POST",
-        headers: { "X-CSRF-Token": await csrfToken() },
-      });
-      if (response.ok || response.status === 401) {
-        location.assign("/");
-      } else {
-        showStatus("退出登录失败 (" + response.status + ")", false);
-      }
-    } catch (e) {
-      showStatus(e.message, false);
-    }
   }
 
   async function save() {
