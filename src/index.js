@@ -166,136 +166,232 @@ function adminPage(videos) {
 <title>管理后台 - BVID 列表</title>
 <script type="module" src="/assets/1017k-ui.js"></script>
 <style>
-  * { box-sizing: border-box; margin: 0; padding: 0; }
-  body {
-    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-    background: #0f0f0f;
-    color: #e0e0e0;
-    min-height: 100vh;
-    padding: 1.5rem;
+  :root {
+    color-scheme: light dark;
+    --ui-font: -apple-system, BlinkMacSystemFont, "Segoe UI Variable Text", "Segoe UI", "PingFang SC", "Microsoft YaHei UI", "Microsoft YaHei", "Noto Sans CJK SC", "Noto Sans SC", system-ui, sans-serif;
+    --mono-font: "Cascadia Mono", "SFMono-Regular", Consolas, "Liberation Mono", ui-monospace, monospace;
+    --page: light-dark(#f2f2f7, #151517);
+    --card: light-dark(#fff, #232326);
+    --glass: light-dark(#ffffffed, #242427ed);
+    --fg: light-dark(#1c1c1e, #f5f5f7);
+    --sub: light-dark(#66666e, #b1b1ba);
+    --line: light-dark(#3c3c4326, #ebebf526);
+    --hover: light-dark(#f2f2f7, #303034);
+    --tint: light-dark(#e7f1ff, #163c61);
+    --hot: light-dark(#005ebd, #78b8ff);
+    --primary: light-dark(#006bdc, #0a84ff);
+    --primary-ink: light-dark(#fff, #0c1928);
+    --danger: light-dark(#b81f33, #ff8290);
+    --success: light-dark(#18703d, #80d7a3);
+    --shadow: 0 6px 20px light-dark(#22223a0a, #00000022);
   }
-  .container { max-width: 720px; margin: 0 auto; }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    min-height: 100dvh;
+    background: var(--page);
+    color: var(--fg);
+    font: 15px/1.55 var(--ui-font);
+    font-kerning: normal;
+    font-optical-sizing: auto;
+  }
   header {
+    width: min(1120px, calc(100% - 24px));
+    min-height: 72px;
+    margin: 14px auto 0;
+    padding: 9px 18px;
     display: flex;
     justify-content: space-between;
     align-items: center;
-    margin-bottom: 1.5rem;
     flex-wrap: wrap;
-    gap: 0.8rem;
+    gap: 10px;
+    border: 1px solid var(--line);
+    border-radius: 100px;
+    background: var(--glass);
+    backdrop-filter: blur(24px) saturate(170%);
+    -webkit-backdrop-filter: blur(24px) saturate(170%);
+    box-shadow: var(--shadow);
   }
-  h1 { font-size: 1.5rem; color: #00a1d6; }
-  .header-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 0.6rem; }
+  .brand {
+    font-size: 19px;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+    line-height: 1.3;
+  }
+  .header-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+  main {
+    width: min(880px, calc(100% - 32px));
+    margin: clamp(28px, 6vh, 64px) auto 60px;
+  }
+  h1, h2, p { margin: 0; }
+  h1 {
+    font-size: clamp(28px, 3.8vw, 40px);
+    line-height: 1.26;
+    letter-spacing: -0.025em;
+    margin-bottom: 24px;
+  }
+  h2 { font-size: 20px; line-height: 1.3; letter-spacing: -0.01em; }
   .btn {
-    display: inline-block;
-    padding: 0.5rem 1rem;
-    border-radius: 8px;
-    border: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 44px;
+    padding: 9px 16px;
+    border-radius: 100px;
+    border: 1px solid transparent;
     cursor: pointer;
-    font-size: 0.9rem;
-    font-weight: 600;
+    font: 650 14px/1.55 var(--ui-font);
+    white-space: nowrap;
     text-decoration: none;
+    transition: background .18s ease, transform .18s ease;
   }
-  .btn-primary { background: #00a1d6; color: #fff; }
-  .btn-primary:hover { background: #00b5e5; }
-  .btn-secondary { background: #333; color: #ddd; }
-  .btn-secondary:hover { background: #444; }
+  .btn:active { transform: scale(.98); }
+  .btn-primary { background: var(--primary); color: var(--primary-ink); }
+  .btn-primary:hover { background: light-dark(#005fc5, #3697ff); }
+  .btn-secondary { background: var(--tint); color: var(--hot); }
+  .btn-secondary:hover { background: color-mix(in srgb, var(--tint), var(--hot) 10%); }
+  .btn-neutral { background: var(--hover); color: var(--fg); }
+  .btn-neutral:hover { background: color-mix(in srgb, var(--hover), var(--fg) 8%); }
+  :focus-visible { outline: 2px solid var(--hot); outline-offset: 3px; }
   .card {
-    background: #1a1a1a;
-    border: 1px solid #333;
-    border-radius: 12px;
-    padding: 1.5rem;
-    margin-bottom: 1.5rem;
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 26px;
+    padding: 26px;
+    box-shadow: var(--shadow);
   }
+  .card-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 24px; }
+  .count { color: var(--hot); background: var(--tint); font-size: 13px; font-weight: 650; border-radius: 100px; padding: 5px 12px; }
   label {
     display: block;
-    margin-bottom: 0.5rem;
-    color: #aaa;
-    font-size: 0.9rem;
+    margin-bottom: 8px;
+    font-size: 14px;
+    font-weight: 650;
   }
+  input, textarea {
+    min-width: 0;
+    color: var(--fg);
+    background: var(--hover);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    font: inherit;
+    padding: 10px 14px;
+  }
+  input::placeholder { color: var(--sub); }
   textarea {
+    display: block;
     width: 100%;
-    min-height: 280px;
-    padding: 0.8rem;
-    border: 1px solid #444;
-    border-radius: 8px;
-    background: #111;
-    color: #00ff9c;
-    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-    font-size: 0.9rem;
-    line-height: 1.5;
+    min-height: 300px;
+    font: 14px/1.65 var(--mono-font);
     resize: vertical;
   }
-  textarea:focus { outline: none; border-color: #00a1d6; }
+  input:focus, textarea:focus { border-color: var(--hot); }
   .actions {
     display: flex;
-    gap: 0.8rem;
-    margin-top: 1rem;
+    gap: 10px;
+    margin-top: 20px;
     flex-wrap: wrap;
   }
-  .hint {
-    font-size: 0.85rem;
-    color: #888;
-    margin-top: 0.8rem;
-    line-height: 1.5;
-  }
+  .hint { font-size: 13px; color: var(--sub); margin-top: 10px; }
+  .add-row { display: flex; gap: 10px; margin-bottom: 22px; }
+  .add-row input { flex: 1; width: 100%; min-height: 44px; }
   .status {
-    margin-top: 1rem;
-    padding: 0.7rem 1rem;
-    border-radius: 8px;
-    display: none;
+    position: fixed;
+    z-index: 10;
+    top: calc(12px + env(safe-area-inset-top));
+    left: 50%;
+    transform: translateX(-50%);
+    width: min(460px, calc(100% - 24px));
+    padding: 12px;
+    display: grid;
+    grid-template-columns: 26px minmax(0, 1fr) 34px;
+    align-items: start;
+    gap: 10px;
+    border: 1px solid var(--line);
+    border-radius: 24px;
+    background: var(--glass);
+    backdrop-filter: blur(26px) saturate(170%);
+    -webkit-backdrop-filter: blur(26px) saturate(170%);
+    box-shadow: 0 16px 48px light-dark(#18182826, #0007), 0 2px 7px #00000009;
   }
-  .status.ok { background: #0d3320; color: #2ecc71; display: block; }
-  .status.err { background: #3a1515; color: #ff6b6b; display: block; }
-  .count { color: #aaa; font-size: 0.95rem; }
-  .add-row {
-    display: flex;
-    gap: 0.6rem;
-    margin-bottom: 1rem;
+  .status[hidden] { display: none; }
+  .status-icon {
+    display: grid;
+    place-items: center;
+    width: 26px;
+    height: 26px;
+    margin-top: 3px;
+    border-radius: 50%;
+    font-weight: 700;
   }
-  .add-row input {
-    flex: 1;
-    padding: 0.6rem 0.8rem;
-    border: 1px solid #444;
-    border-radius: 8px;
-    background: #111;
-    color: #fff;
-    font-size: 0.95rem;
+  .status.ok .status-icon { color: var(--success); background: light-dark(#e2f5e9, #224b36); }
+  .status.ok .status-icon::before { content: "✓"; }
+  .status.err .status-icon { color: var(--danger); background: light-dark(#fce7eb, #4d2630); }
+  .status.err .status-icon::before { content: "!"; }
+  .status output {
+    padding-top: 4px;
+    font-size: 14px;
+    line-height: 1.5;
+    overflow-wrap: anywhere;
   }
-  .add-row input:focus { outline: none; border-color: #00a1d6; }
+  .status .dismiss { width: 34px; height: 34px; min-height: 34px; padding: 0; font-size: 23px; line-height: 1; background: transparent; color: var(--sub); }
+  .status .dismiss:hover { background: var(--hover); }
+  @supports (corner-shape: squircle) {
+    .card, input, textarea, .status { corner-shape: squircle; }
+  }
+  @media (max-width: 600px) {
+    header { min-height: 58px; padding: 7px 10px; border-radius: 22px; }
+    .brand { font-size: 16px; }
+    .header-actions { gap: 6px; }
+    .header-actions .btn { padding-inline: 12px; }
+    main { width: calc(100% - 24px); margin-top: 28px; }
+    h1 { margin-bottom: 18px; }
+    .card { padding: 18px; }
+    .card-header { margin-bottom: 18px; }
+    textarea { min-height: 260px; }
+    .actions .btn { flex: 1; }
+  }
+  @media (prefers-reduced-motion: reduce) { .btn { transition: none; } }
+  @media (forced-colors: active) { .btn, input, textarea { border: 1px solid ButtonText; } }
 </style>
 </head>
 <body>
-  <div class="container">
-    <header>
-      <h1>BVID 管理后台</h1>
-      <div class="header-actions">
-        <a href="/" class="btn btn-secondary" target="_blank" rel="noopener">预览首页</a>
-        <key1017-account theme="dark" return-to="/admin"></key1017-account>
-      </div>
-    </header>
+  <header>
+    <span class="brand">Bili Random</span>
+    <div class="header-actions">
+      <a href="/" class="btn btn-secondary" target="_blank" rel="noopener">预览首页</a>
+      <key1017-account return-to="/admin"></key1017-account>
+    </div>
+  </header>
 
-    <div class="card">
+  <main>
+    <h1>BVID 管理后台</h1>
+    <section class="card" aria-labelledby="videos-title">
+      <div class="card-header">
+        <h2 id="videos-title">视频列表</h2>
+        <span class="count"><span id="count">${videos.length}</span> 个视频</span>
+      </div>
+      <label for="newBv">添加视频</label>
       <div class="add-row">
-        <input type="text" id="newBv" placeholder="粘贴 BV 号或完整链接，例如 BV1xx... 或 https://www.bilibili.com/video/BV...">
-        <button class="btn btn-primary" onclick="addOne()">添加</button>
+        <input type="text" id="newBv" placeholder="BV 号或 Bilibili 视频链接">
+        <button type="button" class="btn btn-secondary" onclick="addOne()">添加</button>
       </div>
 
-      <label for="list">当前视频列表（每行一个 BV 号，也可直接编辑下方 JSON）</label>
-      <textarea id="list" spellcheck="false">${listJson}</textarea>
+      <label for="list">当前视频列表</label>
+      <textarea id="list" spellcheck="false" aria-describedby="list-hint">${listJson}</textarea>
+      <p class="hint" id="list-hint">支持 JSON 数组、每行一个 BV 号或完整视频链接。保存时自动去重、过滤无效内容。</p>
 
       <div class="actions">
-        <button class="btn btn-primary" onclick="save()">保存到 KV</button>
-        <button class="btn btn-secondary" onclick="reload()">重新加载</button>
+        <button type="button" class="btn btn-primary" onclick="save()">保存到 KV</button>
+        <button type="button" class="btn btn-neutral" onclick="reload()">重新加载</button>
       </div>
+    </section>
+  </main>
 
-      <div id="status" class="status"></div>
-
-      <p class="hint">
-        • 支持直接粘贴完整 bilibili 视频链接，会自动提取 BV 号<br>
-        • 保存时会自动去重、过滤非法内容<br>
-        • 当前共 <span class="count" id="count">${videos.length}</span> 个视频
-      </p>
-    </div>
+  <div id="status" class="status" hidden>
+    <span class="status-icon" aria-hidden="true"></span>
+    <output id="status-message" aria-live="polite" aria-atomic="true"></output>
+    <button type="button" class="btn dismiss" id="status-dismiss" aria-label="关闭提示">×</button>
   </div>
 
 <script>
@@ -306,11 +402,23 @@ function adminPage(videos) {
     return m ? m[0] : null;
   }
 
-  function showStatus(msg, ok) {
-    const el = document.getElementById("status");
-    el.textContent = msg;
-    el.className = "status " + (ok ? "ok" : "err");
+  let statusTimer;
+
+  function dismissStatus() {
+    clearTimeout(statusTimer);
+    document.getElementById("status").hidden = true;
   }
+
+  function showStatus(msg, ok) {
+    clearTimeout(statusTimer);
+    const el = document.getElementById("status");
+    el.className = "status " + (ok ? "ok" : "err");
+    el.hidden = false;
+    document.getElementById("status-message").textContent = msg;
+    statusTimer = setTimeout(dismissStatus, 10000);
+  }
+
+  document.getElementById("status-dismiss").addEventListener("click", dismissStatus);
 
   function parseList() {
     const raw = document.getElementById("list").value.trim();
