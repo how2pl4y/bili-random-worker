@@ -116,14 +116,20 @@ Worker 的 `AUTH` Service Binding 指向 `1017-key` 的 `AuthService` 入口。
 
 ## 管理后台 /admin & API
 
-访问 /admin，通过 1017K 登录。授权由认证中心管理员为本应用分配。
+访问 /admin，通过 1017K 登录。认证中心管理员为本应用分配标准权限组
+`admin`、`user` 或 `guest`，应用端根据已验证的 `user.role` 映射功能权限。
+只需授予 `admin` 即可使用全部管理功能，中心的详细权限字段可以留空。
 后台使用同版本的 `1017k-ui.js` 账号菜单，支持个人资料、安全设置、应用授权和退出登录。
 
-| 路由 | 角色 | 权限 |
-| --- | --- | --- |
-| 首页公开播放器 | 公开 | 无 |
-| GET /admin、GET /admin/api/videos | admin | videos.read |
-| POST /admin/api/videos | admin | videos.write |
+| 路由 / 操作 | `guest`（含匿名、无应用授权） | `user` | `admin` | 应用端功能权限 |
+| --- | --- | --- | --- | --- |
+| 首页公开播放器 | ✓ | ✓ | ✓ | 公开 |
+| `GET /admin`、`GET /admin/` | — | — | ✓ | `videos.read` |
+| `GET /admin/api/videos` | — | — | ✓ | `videos.read` |
+| `POST /admin/api/videos` | — | — | ✓ | `videos.write` + CSRF |
+
+视频列表为应用共享的 KV 数据。仅 `admin` 组可读取完整列表或更新列表，
+未知权限组仅可使用公开播放器。已有 `videos.read` / `videos.write` 中心详细授权不参与判断。
 
 API 使用同源 1017K 会话，POST 请求另外需要从 `GET /auth/csrf` 获取的
 `data.csrfToken`，通过 `X-CSRF-Token` 发送，并携带同源 Origin。
@@ -138,7 +144,14 @@ npm install
 ```
 
 本地认证测试需要相应的 1017K 测试服务绑定、测试 origin 及本地密钥配置。
-`src/1017k.js` 和 `public/assets/1017k-ui.js` 来自 1017K SDK 提交 c4abf1990a2ea552e8184321233deb059ee02667。
+`src/1017k.js` 和 `public/assets/1017k-ui.js` 与 1017K 仓库
+提交 d4be2667fb8ea58252f2f2ddd53539c5bc43159b 中的 SDK 一致。
+
+运行权限组与 CSRF 回归测试（使用模拟认证服务和 KV）：
+
+```bash
+npm test
+```
 
 运行：
 

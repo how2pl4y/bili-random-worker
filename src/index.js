@@ -1,5 +1,12 @@
 import { create1017Key, AuthError } from "./1017k.js";
 
+// Standard 1017K groups map to functional permissions in this application.
+const groupPermissions = {
+  admin: ["videos.read", "videos.write"],
+  user: [],
+  guest: [],
+};
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
@@ -87,11 +94,15 @@ async function handleAdmin(request, env, url, key) {
   }
 
   const guard = await key.requireUser(request, {
-    role: "admin",
-    permission: request.method === "POST" ? "videos.write" : "videos.read",
     mode: isApi ? "api" : "page",
   });
   if (!guard.ok) return guard.response;
+
+  const permission = request.method === "POST" ? "videos.write" : "videos.read";
+  const { role } = guard.user;
+  if (!Object.hasOwn(groupPermissions, role) || !groupPermissions[role].includes(permission)) {
+    return key.errorResponse(new AuthError("forbidden"));
+  }
 
   // API: get / update video list
   if (isApi) {
