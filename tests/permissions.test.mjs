@@ -135,3 +135,40 @@ test("public playback survives authentication failure and previous credentials c
   assert.equal((await authenticated("/admin/api/videos")).status, 503);
   assert.equal(state.writes, 0);
 });
+
+
+test("ban blocks all player paths and admin operations before KV access", async () => {
+  const { authenticated, state, csrf, update } = fixture("ban", ["videos.read", "videos.write"]);
+  for (const path of ["/", "/random?next=1", "/admin", "/admin/"]) {
+    const response = await authenticated(path);
+    assert.equal(response.status, 403);
+    assert.equal(response.headers.get("cache-control"), "no-store");
+    assert.equal(await response.text(), "无权限查看内容");
+  }
+  for (const response of [
+    await authenticated("/admin/api/videos"),
+    await update({ "X-CSRF-Token": await csrf() }),
+  ]) {
+    assert.equal(response.status, 403);
+    assert.deepEqual(await response.json(), { error: "无权限查看内容" });
+  }
+  assert.equal(state.reads, 0);
+  assert.equal(state.writes, 0);
+});
+
+test("playback follows current role while anonymous access stays public", async () => {
+  const { authenticated, state, request } = fixture("admin");
+  assert.equal((await authenticated("/")).status, 200);
+  state.role = "ban";
+  assert.equal((await authenticated("/")).status, 403);
+  assert.equal((await request("/")).status, 200);
+  state.role = "user";
+  assert.equal((await authenticated("/")).status, 200);
+  state.status = "offline";
+  assert.equal((await authenticated("/")).status, 503);
+  state.status = "forbidden";
+  assert.equal((await authenticated("/")).status, 403);
+  state.status = "unauthenticated";
+  assert.equal((await authenticated("/")).status, 200);
+  assert.equal(state.reads, 4);
+});

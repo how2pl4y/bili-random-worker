@@ -117,16 +117,20 @@ Worker 的 `AUTH` Service Binding 指向 `1017-key` 的 `AuthService` 入口。
 ## 管理后台 /admin & API
 
 访问 /admin，通过 1017K 登录。认证中心管理员为本应用分配标准权限组
-`admin`、`user` 或 `guest`，应用端根据已验证的 `user.role` 映射功能权限。
+`admin`、`user`、`guest` 或 `ban`，应用端根据已验证的 `user.role` 映射功能权限。
 只需授予 `admin` 即可使用全部管理功能，中心的详细权限字段可以留空。
 后台使用同版本的 `1017k-ui.js` 账号菜单，支持个人资料、安全设置、应用授权和退出登录。
 
-| 路由 / 操作 | `guest`（含匿名、无应用授权） | `user` | `admin` | 应用端功能权限 |
-| --- | --- | --- | --- | --- |
-| 首页公开播放器 | ✓ | ✓ | ✓ | 公开 |
-| `GET /admin`、`GET /admin/` | — | — | ✓ | `videos.read` |
-| `GET /admin/api/videos` | — | — | ✓ | `videos.read` |
-| `POST /admin/api/videos` | — | — | ✓ | `videos.write` + CSRF |
+| 路由 / 操作 | `guest`（含匿名、无应用授权） | `user` | `admin` | `ban` | 应用端功能权限 |
+| --- | --- | --- | --- | --- | --- |
+| 首页公开播放器 | ✓ | ✓ | ✓ | — | 公开 |
+| `GET /admin`、`GET /admin/` | — | — | ✓ | — | `videos.read` |
+| `GET /admin/api/videos` | — | — | ✓ | — | `videos.read` |
+| `POST /admin/api/videos` | — | — | ✓ | — | `videos.write` + CSRF |
+
+`ban` 组访问播放器和后台时显示“无权限查看内容”（HTTP 403），也无法读写视频接口。
+播放器按请求验证本站 1017K 会话。认证服务不可用时，带会话的请求返回 503。
+未登录或会话已失效时仍可匿名播放，因此退出登录后仍可观看。
 
 视频列表为应用共享的 KV 数据。仅 `admin` 组可读取完整列表或更新列表，
 未知权限组仅可使用公开播放器。已有 `videos.read` / `videos.write` 中心详细授权不参与判断。

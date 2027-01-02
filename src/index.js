@@ -5,14 +5,13 @@ const groupPermissions = {
   admin: ["videos.read", "videos.write"],
   user: [],
   guest: [],
+  ban: [],
 };
 
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
 
-    // Authentication is initialized only for protected routes so that the
-    // public player remains available even if the authentication center fails.
     if (url.pathname.startsWith("/auth/") || url.pathname === "/admin" || url.pathname.startsWith("/admin/")) {
       let key;
       try {
@@ -31,6 +30,17 @@ export default {
     }
 
     // ========== Public random player ==========
+    // Anonymous playback does not depend on the authentication service.
+    if (request.headers.get("cookie")?.includes("__Host-1017s=")) {
+      try {
+        const user = await create1017Key(env).getUser(request);
+        if (user?.role === "ban") return bannedResponse();
+      } catch (error) {
+        if (error instanceof AuthError && error.status === 403) return bannedResponse();
+        return jsonResponse({ error: "认证服务暂不可用" }, 503);
+      }
+    }
+
     const videos = await env.VIDEOS.get("videos", "json");
 
     if (!videos || videos.length === 0) {
@@ -82,6 +92,15 @@ iframe {
   },
 };
 
+function bannedResponse(isApi = false) {
+  const message = "无权限查看内容";
+  if (isApi) return jsonResponse({ error: message }, 403);
+  return new Response(message, {
+    status: 403,
+    headers: { "content-type": "text/plain;charset=UTF-8", "cache-control": "no-store" },
+  });
+}
+
 /** Manage the shared video list using the application's 1017K admin grant. */
 async function handleAdmin(request, env, url, key) {
   const isApi = url.pathname === "/admin/api/videos";
@@ -100,6 +119,7 @@ async function handleAdmin(request, env, url, key) {
 
   const permission = request.method === "POST" ? "videos.write" : "videos.read";
   const { role } = guard.user;
+  if (role === "ban") return bannedResponse(isApi);
   if (!Object.hasOwn(groupPermissions, role) || !groupPermissions[role].includes(permission)) {
     return key.errorResponse(new AuthError("forbidden"));
   }
